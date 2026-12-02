@@ -123,7 +123,11 @@ All transformations execute natively in Spark Catalyst JVM codegen (**zero Pytho
 
 1. **Entity Normalization:** Splits multi-valued fields (`genres`, `director`, `actors`) on `,`/`|`, lowercases, removes punctuation, and replaces internal whitespace with `_` (e.g., `"Quentin Tarantino"` $\rightarrow$ `quentin_tarantino`) to prevent cross-entity token collisions.
 2. **Bayesian Weighted Rating & Log Votes:**
-   $$\text{weighted\_rating} = \frac{v}{v + m} \cdot R + \frac{m}{v + m} \cdot C$$
+
+   ```math
+   \text{weighted\_rating} = \frac{v}{v + m} \cdot R + \frac{m}{v + m} \cdot C
+   ```
+
    where $R$ is `rating`, $v$ is `votes`, $C$ is the catalog mean rating, and $m$ is the `--min-votes-quantile` (default `0.70`) vote threshold. Vote counts are also log-transformed via $\ln(1 + v)$.
 3. **Stage 1 — Per-Modality Extraction & L2 Normalization:**
    - `title`: `RegexTokenizer` $\rightarrow$ `StopWordsRemover` $\rightarrow$ `CountVectorizer` $\rightarrow$ `IDF` $\rightarrow$ L2 `Normalizer`
@@ -140,10 +144,13 @@ All transformations execute natively in Spark Catalyst JVM codegen (**zero Pytho
    | `title` | `0.10` | `0.3162` |
    | `numeric` | `0.10` | `0.3162` |
 
-   The weighted blocks are concatenated with `VectorAssembler` and re-normalized to unit L2 norm ($\|\hat{v}\|_2 = 1$).
+   The weighted blocks are concatenated with `VectorAssembler` and re-normalized to unit L2 norm ($\Vert \hat{v} \Vert_2 = 1$).
 5. **Cosine Similarity from LSH Euclidean Distance:**
    For unit vectors $\hat{u}, \hat{v} \in \mathbb{R}^d$:
-   $$\|\hat{u} - \hat{v}\|_2^2 = 2(1 - \cos\theta) \implies \cos\theta = 1 - \frac{d_{\text{euclidean}}^2}{2}$$
+
+   ```math
+   \Vert \hat{u} - \hat{v} \Vert_2^2 = 2(1 - \cos\theta) \implies \cos\theta = 1 - \frac{d_{\text{euclidean}}^2}{2}
+   ```
 
 ---
 
@@ -299,7 +306,7 @@ docker compose down -v
 - **Cluster hangs or OOMs on the full 271k dataset:**
   Batch `approxSimilarityJoin` across 271,477 movies generates a massive candidate shuffle on a 4 GB local Spark cluster. Use `data/movies_sample_5k.tsv` for local testing, or generate a filtered catalog (`python3 scripts/join_imdb.py --min-votes 500`), lower `--lsh-tables` to `3`, keep `--bucket-length` around `0.2`–`0.3`, and tighten `--distance-threshold` to `0.85`–`0.95`.
 - **Why `--bucket-length` must stay small (`0.2`–`0.4`):**
-  For unit-norm vectors ($\|\hat{v}\|_2 = 1$), each random Gaussian projection is distributed as $\mathcal{N}(0, 1)$. A large bucket length (such as `1.5`) hashes ~87% of all movies into just two buckets, collapsing LSH back into an $O(N^2)$ cross-join.
+  For unit-norm vectors ($\Vert \hat{v} \Vert_2 = 1$), each random Gaussian projection is distributed as $\mathcal{N}(0, 1)$. A large bucket length (such as `1.5`) hashes ~87% of all movies into just two buckets, collapsing LSH back into an $O(N^2)$ cross-join.
 - **`zsh: command not found: --master`:**
   Occurs when copying multiline commands with trailing spaces after `\`. Use the single-line commands provided in this README.
 - **`WARN NativeCodeLoader: Unable to load native-hadoop library`:**
