@@ -45,6 +45,7 @@ flowchart LR
 ├── data/
 │   ├── raw/                   # Raw IMDb *.tsv.gz archives (gitignored)
 │   ├── movies.tsv             # Cleaned full movie dataset (271,477 rows, 54.6 MB)
+│   ├── imdb_movies_clean.tsv  # Popular movies (votes >= 1,000; 47,431 rows, 6.2 MB)
 │   └── movies_sample_5k.tsv   # Reproducible 5,500-row random sample (1.1 MB)
 ├── docs/
 │   └── agy.md                 # Original reference design & architecture notes
@@ -97,6 +98,7 @@ All `\N` markers and empty strings are removed via `INNER JOIN` + `NOT NULL` fil
 | Dataset | Rows | Null Rows | File Size | Recommended Use |
 | --- | --- | --- | --- | --- |
 | `data/movies.tsv` | 271,477 | 0 | 54.6 MB | Full IMDb catalog (requires higher RAM or `--min-votes` filtering for batch LSH) |
+| `data/imdb_movies_clean.tsv` | 47,431 | 0 | 6.2 MB | Curated popular catalog (`votes >= 1,000`), reformatted to TSV with nulls and duplicate cast removed |
 | `data/movies_sample_5k.tsv` | 5,500 | 0 | 1.1 MB | Fast local testing & low-RAM batch LSH verification (reservoir sample, seed `42`) |
 
 Notable titles in `data/movies_sample_5k.tsv` for `--query-id` testing:
