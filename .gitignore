@@ -1,6 +1,5 @@
-# Raw & generated IMDb datasets
+# Raw IMDb datasets (keep joined datasets in data/ tracked)
 data/raw/
-data/*.tsv
 data/*.tsv.gz
 data/*.parquet
 *.tsv.gz

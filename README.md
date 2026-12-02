@@ -13,8 +13,8 @@ End-to-end Big Data pipeline for content-based movie recommendation using **Duck
 │   └── hdfs-site.xml          # HDFS replication, storage paths, permissions
 ├── data/
 │   ├── raw/                   # Raw IMDb *.tsv.gz files (gitignored)
-│   ├── movies.tsv             # Cleaned full movie dataset (271,477 rows, gitignored)
-│   └── movies_sample_5k.tsv   # 5,500-row random sample for low-RAM testing (gitignored)
+│   ├── movies.tsv             # Cleaned full movie dataset (271,477 rows)
+│   └── movies_sample_5k.tsv   # 5,500-row random sample for low-RAM testing
 ├── docs/
 │   └── agy.md                 # Original architecture notes & reference design
 ├── jobs/
