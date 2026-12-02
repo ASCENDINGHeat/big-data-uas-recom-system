@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IMDb Content-Based Movie Recommender</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-hover: #273549;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --good: #34d399;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 1rem 1.25rem; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+    h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { font-size: 0.82rem; color: var(--muted); }
+    .status-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .pill {
+      font-size: 0.75rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+    }
+    .pill.ok { border-color: rgba(52, 211, 153, 0.4); color: var(--good); }
+    .pill.warn { border-color: rgba(251, 191, 36, 0.4); color: var(--warn); }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.4rem 0.75rem;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: var(--panel-hover); border-color: var(--accent); }
+    .search-section { margin: 1.5rem 0; position: relative; }
+    .search-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
+    .search-wrap { position: relative; flex: 1; min-width: 260px; }
+    input[type="search"] {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border-radius: 0.6rem;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input[type="search"]:focus { border-color: var(--accent); }
+    .dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      max-height: 320px;
+      overflow-y: auto;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      z-index: 30;
+      display: none;
+    }
+    .dropdown.open { display: block; }
+    .drop-item {
+      padding: 0.65rem 0.9rem;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+    }
+    .drop-item:last-child { border-bottom: none; }
+    .drop-item:hover { background: var(--panel-hover); }
+    .drop-meta { font-size: 0.78rem; color: var(--muted); }
+    .topk-wrap { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.75rem; }
+    .chip { font-size: 0.78rem; padding: 0.3rem 0.65rem; border-radius: 999px; }
+    .selected-card {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(129, 140, 248, 0.08));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 0.85rem;
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .selected-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+    .selected-title { font-size: 1.4rem; font-weight: 700; }
+    .badges { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 0.35rem;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .detail-line { font-size: 0.86rem; color: var(--muted); margin-top: 0.3rem; }
+    .detail-line strong { color: var(--text); font-weight: 600; }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.9rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1rem;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+    .card-title { font-weight: 600; font-size: 1rem; }
+    .rating { font-size: 0.82rem; font-weight: 600; color: var(--warn); white-space: nowrap; }
+    .sim-wrap { margin-top: 0.35rem; }
+    .sim-label { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--muted); margin-bottom: 0.2rem; }
+    .sim-bar { height: 6px; border-radius: 999px; background: #0f172a; overflow: hidden; }
+    .sim-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container topbar">
+      <div>
+        <h1>IMDb Content-Based Movie Recommender</h1>
+        <div class="subtitle">DuckDB ETL + Hadoop HDFS + Spark MLlib LSH &bull; <a href="/docs" target="_blank">Swagger API Docs</a></div>
+      </div>
+      <div class="status-bar">
+        <span id="catalogPill" class="pill">Loading catalog...</span>
+        <span id="enginePill" class="pill">Checking HDFS...</span>
+        <button id="reloadBtn" title="Sync recommendations.parquet from HDFS WebHDFS">Sync HDFS</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="search-section">
+      <div class="search-row">
+        <div class="search-wrap">
+          <input id="searchInput" type="search" placeholder="Search by title, director, actor, or IMDb ID (e.g., Inception, Nolan, tt0266697)..." autocomplete="off" />
+          <div id="dropdown" class="dropdown"></div>
+        </div>
+        <label class="topk-wrap">
+          Top-K:
+          <input id="topK" type="range" min="4" max="20" value="10" />
+          <strong id="topKVal" style="color:var(--text)">10</strong>
+        </label>
+      </div>
+      <div id="quickChips" class="chips"></div>
+    </section>
+
+    <section id="selectedSection" style="display:none"></section>
+
+    <section>
+      <div class="section-head">
+        <h2 id="gridHeading" style="font-size:1.1rem">Popular Movies</h2>
+        <span id="sourceTag" class="muted"></span>
+      </div>
+      <div id="moviesGrid" class="grid"></div>
+    </section>
+  </main>
+
+  <script>
+    const searchInput = document.getElementById("searchInput");
+    const dropdown = document.getElementById("dropdown");
+    const topKSlider = document.getElementById("topK");
+    const topKVal = document.getElementById("topKVal");
+    const catalogPill = document.getElementById("catalogPill");
+    const enginePill = document.getElementById("enginePill");
+    const reloadBtn = document.getElementById("reloadBtn");
+    const quickChips = document.getElementById("quickChips");
+    const selectedSection = document.getElementById("selectedSection");
+    const gridHeading = document.getElementById("gridHeading");
+    const sourceTag = document.getElementById("sourceTag");
+    const moviesGrid = document.getElementById("moviesGrid");
+
+    let currentMovieId = null;
+    let searchTimer = null;
+
+    async function fetchJSON(url, opts = {}) {
+      const res = await fetch(url, opts);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    async function loadHealth() {
+      try {
+        const h = await fetchJSON("/api/health");
+        catalogPill.textContent = `${h.movie_count.toLocaleString()} movies`;
+        catalogPill.className = "pill ok";
+        if (h.hdfs_loaded) {
+          enginePill.textContent = `HDFS Parquet (${h.hdfs_pair_count.toLocaleString()} pairs)`;
+          enginePill.className = "pill ok";
+        } else {
+          enginePill.textContent = "Live TF-IDF Fallback";
+          enginePill.className = "pill warn";
+          enginePill.title = h.hdfs_error || "HDFS Parquet not loaded";
+        }
+      } catch (err) {
+        catalogPill.textContent = "API Error";
+        catalogPill.className = "pill warn";
+      }
+    }
+
+    function renderMovieCard(m, showSim = false) {
+      const simPct = showSim && m.cosine_similarity != null ? Math.max(0, Math.min(100, m.cosine_similarity * 100)) : null;
+      const genresHtml = (m.genres || []).slice(0, 4).map(g => `<span class="badge">${esc(g)}</span>`).join("");
+      return `
+        <article class="card" onclick="selectMovie('${esc(m.movie_id)}')">
+          <div>
+            <div class="card-top">
+              <div class="card-title">${esc(m.title)}</div>
+              <div class="rating">&#9733; ${esc(m.rating)}</div>
+            </div>
+            <div class="muted">${esc(m.year)} &bull; ${esc(m.runtime)} min &bull; ${(m.votes || 0).toLocaleString()} votes</div>
+            <div class="badges">${genresHtml}</div>
+            <div class="detail-line"><strong>Director:</strong> ${esc(m.director)}</div>
+          </div>
+          ${simPct !== null ? `
+            <div class="sim-wrap">
+              <div class="sim-label"><span>Cosine Similarity</span><strong>${simPct.toFixed(1)}%</strong></div>
+              <div class="sim-bar"><div class="sim-fill" style="width:${simPct.toFixed(1)}%"></div></div>
+            </div>` : ""}
+        </article>
+      `;
+    }
+
+    async function loadPopular() {
+      const items = await fetchJSON("/api/movies/popular?limit=12");
+      quickChips.innerHTML = items.slice(0, 6).map(m =>
+        `<button class="chip" onclick="selectMovie('${esc(m.movie_id)}')">${esc(m.title)} (${esc(m.year)})</button>`
+      ).join("");
+      gridHeading.textContent = "Popular Movies (Click any movie for recommendations)";
+      sourceTag.textContent = "";
+      moviesGrid.innerHTML = items.map(m => renderMovieCard(m, false)).join("");
+    }
+
+    async function selectMovie(movieId) {
+      currentMovieId = movieId;
+      dropdown.classList.remove("open");
+      const k = topKSlider.value;
+      const data = await fetchJSON(`/api/recommendations/${encodeURIComponent(movieId)}?top_k=${k}`);
+      const q = data.query_movie;
+
+      selectedSection.style.display = "block";
+      selectedSection.innerHTML = `
+        <div class="selected-card">
+          <div class="selected-header">
+            <div>
+              <div class="selected-title">${esc(q.title)} <span class="muted" style="font-size:1rem">(${esc(q.year)})</span></div>
+              <div class="muted">${esc(q.movie_id)} &bull; ${esc(q.runtime)} min &bull; &#9733; ${esc(q.rating)} (${(q.votes || 0).toLocaleString()} votes)</div>
+            </div>
+            <button onclick="resetView()">Back to Popular</button>
+          </div>
+          <div class="badges">${(q.genres || []).map(g => `<span class="badge">${esc(g)}</span>`).join("")}</div>
+          <div class="detail-line"><strong>Director:</strong> ${esc(q.director)}</div>
+          <div class="detail-line"><strong>Cast:</strong> ${esc((q.actors || []).join(", "))}</div>
+        </div>
+      `;
+
+      gridHeading.textContent = `Top ${data.top_k} Similar Movies`;
+      sourceTag.textContent = data.source_engine === "spark_hdfs_parquet"
+        ? "Served from Spark MLlib HDFS Parquet"
+        : "Served from Live TF-IDF Cosine Fallback";
+      moviesGrid.innerHTML = data.recommendations.map(m => renderMovieCard(m, true)).join("");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function resetView() {
+      currentMovieId = null;
+      selectedSection.style.display = "none";
+      loadPopular();
+    }
+
+    searchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      const q = searchInput.value.trim();
+      if (!q) { dropdown.classList.remove("open"); return; }
+      searchTimer = setTimeout(async () => {
+        const items = await fetchJSON(`/api/movies/search?q=${encodeURIComponent(q)}&limit=8`);
+        if (!items.length) {
+          dropdown.innerHTML = `<div class="drop-item"><span class="muted">No matching movies</span></div>`;
+        } else {
+          dropdown.innerHTML = items.map(m => `
+            <div class="drop-item" onclick="selectMovie('${esc(m.movie_id)}')">
+              <div>
+                <div><strong>${esc(m.title)}</strong> <span class="drop-meta">(${esc(m.year)})</span></div>
+                <div class="drop-meta">${esc(m.director)} &bull; ${esc((m.genres || []).join(", "))}</div>
+              </div>
+              <div class="rating">&#9733; ${esc(m.rating)}</div>
+            </div>
+          `).join("");
+        }
+        dropdown.classList.add("open");
+      }, 180);
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-wrap")) dropdown.classList.remove("open");
+    });
+
+    topKSlider.addEventListener("input", () => {
+      topKVal.textContent = topKSlider.value;
+    });
+    topKSlider.addEventListener("change", () => {
+      if (currentMovieId) selectMovie(currentMovieId);
+    });
+
+    reloadBtn.addEventListener("click", async () => {
+      reloadBtn.disabled = true;
+      reloadBtn.textContent = "Syncing...";
+      try {
+        await fetchJSON("/api/reload", { method: "POST" });
+        await loadHealth();
+        if (currentMovieId) await selectMovie(currentMovieId);
+      } finally {
+        reloadBtn.disabled = false;
+        reloadBtn.textContent = "Sync HDFS";
+      }
+    });
+
+    window.selectMovie = selectMovie;
+    window.resetView = resetView;
+    loadHealth();
+    loadPopular();
+  </script>
+</body>
+</html>

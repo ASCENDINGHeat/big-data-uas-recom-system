@@ -182,6 +182,30 @@ services:
     networks:
       - bigdata-net
 
+  # =========================================================================
+  # DEMO REST API & WEB UI (FastAPI + DuckDB WebHDFS + TF-IDF fallback)
+  # =========================================================================
+  recsys-api:
+    image: movie-recsys-api:latest
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: recsys-api
+    hostname: recsys-api
+    environment:
+      - MOVIES_TSV=/data/imdb_movies_clean.tsv
+      - HDFS_WEBHDFS_URL=http://namenode:9870
+      - HDFS_RECS_PATH=/output/recsys_5k/recommendations.parquet
+    ports:
+      - "8000:8000"   # Demo UI (/) & Swagger API Docs (/docs)
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      namenode:
+        condition: service_healthy
+    networks:
+      - bigdata-net
+
 networks:
   bigdata-net:
     driver: bridge

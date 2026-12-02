@@ -39,6 +39,12 @@ flowchart LR
 
 ```text
 .
+├── api/
+│   ├── static/
+│   │   └── index.html         # Interactive Demo Web UI (served at /)
+│   ├── app.py                 # FastAPI REST service (HDFS Parquet + TF-IDF fallback)
+│   ├── Dockerfile             # Lightweight python:3.12-slim API container
+│   └── requirements.txt       # API Python dependencies
 ├── conf/
 │   ├── core-site.xml          # HDFS fs.defaultFS (hdfs://namenode:8020)
 │   └── hdfs-site.xml          # Replication factor, data dirs, HTTP addresses, permissions
@@ -169,6 +175,7 @@ Defined in [`docker-compose.yml`](docker-compose.yml) on bridge network `bigdata
 | `spark-master` | `movie-recsys-spark:3.5.6` | Spark Standalone Master | `512m` daemon | `8080` (UI), `7077` (RPC), `4040` (App UI) |
 | `spark-worker-1` | `movie-recsys-spark:3.5.6` | Spark Worker 1 | `2g` / 2 cores | `8081` (UI) |
 | `spark-worker-2` | `movie-recsys-spark:3.5.6` | Spark Worker 2 | `2g` / 2 cores | `8082` (UI) |
+| `recsys-api` | `movie-recsys-api:latest` | FastAPI Demo API & Web UI | ~150 MB | `8000` (UI & `/docs`) |
 
 [`Dockerfile.spark`](Dockerfile.spark) extends `apache/spark:3.5.6` with `python3-numpy` (required by `pyspark.ml.linalg`) and `curl` (used by container healthchecks).
 
@@ -245,7 +252,7 @@ docker exec spark-master /opt/spark/bin/spark-submit --master spark://spark-mast
 docker exec spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 --deploy-mode client --driver-memory 1g --executor-memory 1536m --total-executor-cores 4 /opt/spark-jobs/content_recommender.py --input hdfs://namenode:8020/data/movies_sample_5k.tsv --output hdfs://namenode:8020/output/recsys_5k --top-k 10 --lsh-tables 3 --bucket-length 0.3 --distance-threshold 0.95 --shuffle-partitions 32 --save-models
 ```
 
-### 5. Verify HDFS Outputs
+### 5. Verify HDFS Outputs & Open the Demo UI / API
 
 ```bash
 docker exec namenode /opt/hadoop/bin/hdfs dfs -ls -h /output/recsys_5k
@@ -253,6 +260,22 @@ docker exec namenode /opt/hadoop/bin/hdfs dfs -ls -h /output/recsys_5k
 ```bash
 docker exec namenode /opt/hadoop/bin/hdfs dfs -ls -h /output/recsys_5k/recommendations.parquet
 ```
+
+Open the interactive Demo Web UI or REST API docs in your browser:
+- **Demo Web UI:** `http://localhost:8000` (click **Sync HDFS** after running Mode B to load Spark's `recommendations.parquet` via WebHDFS)
+- **Swagger / OpenAPI Docs:** `http://localhost:8000/docs`
+
+#### REST API Endpoints
+
+| Method & Endpoint | Description |
+| --- | --- |
+| `GET /` | Interactive Demo Web UI |
+| `GET /api/health` | Catalog count & HDFS Parquet sync status |
+| `GET /api/movies/search?q=inception&limit=10` | Search by title, director, actor, or `Movie_id` |
+| `GET /api/movies/popular?limit=12&genre=Action` | Top popular movies (optional genre filter) |
+| `GET /api/movies/{movie_id}` | Full metadata for a single movie |
+| `GET /api/recommendations/{movie_id}?top_k=10` | Top-K recommendations (`spark_hdfs_parquet` or `tfidf_fallback`) |
+| `POST /api/reload?hdfs_path=/output/...` | Re-sync `recommendations.parquet` from HDFS without restarting |
 
 ### 6. Stop / Clean Up Cluster
 
