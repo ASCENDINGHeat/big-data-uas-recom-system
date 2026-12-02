@@ -1,0 +1,21 @@
+# Raw & generated IMDb datasets
+data/raw/
+data/*.tsv
+data/*.tsv.gz
+data/*.parquet
+*.tsv.gz
+
+# DuckDB spill directory
+.duckdb_tmp/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+*.log

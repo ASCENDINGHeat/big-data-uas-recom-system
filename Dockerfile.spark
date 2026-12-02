@@ -1,0 +1,7 @@
+FROM apache/spark:3.5.6
+
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3-numpy curl \
+    && rm -rf /var/lib/apt/lists/*
+USER spark
