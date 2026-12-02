@@ -94,7 +94,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def sql_escape_path(path: Path) -> str:
-    return str(path.resolve()).replace("'", "''")
+    return path.resolve().as_posix().replace("'", "''")
 
 
 def build_join_query(

@@ -14,7 +14,8 @@ An end-to-end Big Data pipeline for content-based movie recommendation built on 
 6. [Prerequisites](#prerequisites)
 7. [Step-by-Step Execution Guide](#step-by-step-execution-guide)
 8. [CLI Reference](#cli-reference)
-9. [Performance Tuning & Troubleshooting](#performance-tuning--troubleshooting)
+9. [Windows (Docker Desktop & WSL2) Guide](#windows-docker-desktop--wsl2-guide)
+10. [Performance Tuning & Troubleshooting](#performance-tuning--troubleshooting)
 
 ---
 
@@ -298,6 +299,33 @@ docker compose down -v
 | `--shuffle-partitions` | `128` | `spark.sql.shuffle.partitions` value |
 | `--query-id` | `None` | Run single-movie query for this `Movie_id` instead of batch join |
 | `--save-models` | `false` | Persist Stage 1, Stage 2, LSH models and `movie_features.parquet` to HDFS |
+
+---
+
+## Windows (Docker Desktop & WSL2) Guide
+
+The repository enforces LF line endings via [`.gitattributes`](.gitattributes), uses Docker named volumes for HDFS (avoiding NTFS `chmod`/`chown` issues), and uses POSIX paths inside [`scripts/join_imdb.py`](scripts/join_imdb.py).
+
+1. **Enable WSL2 backend & allocate RAM:** Create or edit `%USERPROFILE%\.wslconfig`:
+   ```ini
+   [wsl2]
+   memory=8GB
+   processors=4
+   ```
+   Apply with `wsl --shutdown` in PowerShell, then restart Docker Desktop.
+2. **Install DuckDB CLI (if running ETL natively on Windows):**
+   ```powershell
+   winget install DuckDB.cli
+   python scripts\join_imdb.py --memory-limit 2GB --threads 2
+   ```
+   *(If `duckdb.exe` is not in `PATH`, pass `--duckdb-bin "C:\path\to\duckdb.exe"`.)*
+3. **PowerShell vs. Git Bash:**
+   - **PowerShell:** All single-line `docker compose` and `docker exec` commands in this README work as-is.
+   - **Git Bash (MSYS2):** Prefix `docker exec` commands with `MSYS_NO_PATHCONV=1` so Git Bash does not rewrite Linux container paths (`/opt/spark/...` $\rightarrow$ `C:/Program Files/Git/...`):
+     ```bash
+     MSYS_NO_PATHCONV=1 docker exec namenode /opt/hadoop/bin/hdfs dfs -ls -h /data
+     ```
+4. **Best Performance:** Clone and run inside WSL2's native Linux filesystem (e.g., `~/big-data-uas-recom-system`, rather than `/mnt/c/...`) so Docker mounts avoid NTFS I/O overhead.
 
 ---
 
