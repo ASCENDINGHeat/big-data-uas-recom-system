@@ -130,36 +130,45 @@ Notable titles in `data/movies_sample_5k.tsv` for `--query-id` testing:
 
 All transformations execute natively in Spark Catalyst JVM codegen (**zero Python UDFs**):
 
-1. **Entity Normalization:** Splits multi-valued fields (`genres`, `director`, `actors`) on `,`/`|`, lowercases, removes punctuation, and replaces internal whitespace with `_` (e.g., `"Quentin Tarantino"` $\rightarrow$ `quentin_tarantino`) to prevent cross-entity token collisions.
-2. **Bayesian Weighted Rating & Log Votes:**
+#### 1. Entity Normalization
 
-   ```math
-   \text{weighted\_rating} = \frac{v}{v + m} \cdot R + \frac{m}{v + m} \cdot C
-   ```
+Splits multi-valued fields (`genres`, `director`, `actors`) on `,`/`|`, lowercases, removes punctuation, and replaces internal whitespace with `_` (e.g., `"Quentin Tarantino"` $\rightarrow$ `quentin_tarantino`) to prevent cross-entity token collisions.
 
-   where $R$ is `rating`, $v$ is `votes`, $C$ is the catalog mean rating, and $m$ is the `--min-votes-quantile` (default `0.70`) vote threshold. Vote counts are also log-transformed via $\ln(1 + v)$.
-3. **Stage 1 — Per-Modality Extraction & L2 Normalization:**
-   - `title`: `RegexTokenizer` $\rightarrow$ `StopWordsRemover` $\rightarrow$ `CountVectorizer` $\rightarrow$ `IDF` $\rightarrow$ L2 `Normalizer`
-   - `genres`, `director`, `actors`: `CountVectorizer` $\rightarrow$ `IDF` $\rightarrow$ L2 `Normalizer`
-   - `numeric` (`year`, `runtime`, `weighted_rating`, `log_votes`): median `Imputer` $\rightarrow$ `VectorAssembler` $\rightarrow$ `StandardScaler` $\rightarrow$ L2 `Normalizer`
-4. **Stage 2 — Modality Weighting & Assembly:**
-   Each unit-norm modality vector $\hat{u}_m$ is scaled by $\sqrt{w_m}$ via `ElementwiseProduct` so that its contribution to the final dot product (cosine similarity) equals $w_m$ linearly:
+#### 2. Bayesian Weighted Rating & Log Votes
 
-   | Modality | Weight ($w_m$) | Scaling Factor ($\sqrt{w_m}$) |
-   | --- | --- | --- |
-   | `genres` | `0.35` | `0.5916` |
-   | `director` | `0.25` | `0.5000` |
-   | `actors` | `0.20` | `0.4472` |
-   | `title` | `0.10` | `0.3162` |
-   | `numeric` | `0.10` | `0.3162` |
+$$
+\text{weighted rating} = \frac{v}{v + m} \cdot R + \frac{m}{v + m} \cdot C
+$$
 
-   The weighted blocks are concatenated with `VectorAssembler` and re-normalized to unit L2 norm ($\Vert \hat{v} \Vert_2 = 1$).
-5. **Cosine Similarity from LSH Euclidean Distance:**
-   For unit vectors $\hat{u}, \hat{v} \in \mathbb{R}^d$:
+where $R$ is `rating`, $v$ is `votes`, $C$ is the catalog mean rating, and $m$ is the `--min-votes-quantile` (default `0.70`) vote threshold. Vote counts are also log-transformed via $\ln(1 + v)$.
 
-   ```math
-   \Vert \hat{u} - \hat{v} \Vert_2^2 = 2(1 - \cos\theta) \implies \cos\theta = 1 - \frac{d_{\text{euclidean}}^2}{2}
-   ```
+#### 3. Stage 1 — Per-Modality Extraction & L2 Normalization
+
+- `title`: `RegexTokenizer` $\rightarrow$ `StopWordsRemover` $\rightarrow$ `CountVectorizer` $\rightarrow$ `IDF` $\rightarrow$ L2 `Normalizer`
+- `genres`, `director`, `actors`: `CountVectorizer` $\rightarrow$ `IDF` $\rightarrow$ L2 `Normalizer`
+- `numeric` (`year`, `runtime`, `weighted_rating`, `log_votes`): median `Imputer` $\rightarrow$ `VectorAssembler` $\rightarrow$ `StandardScaler` $\rightarrow$ L2 `Normalizer`
+
+#### 4. Stage 2 — Modality Weighting & Assembly
+
+Each unit-norm modality vector $\hat{u}_m$ is scaled by $\sqrt{w_m}$ via `ElementwiseProduct` so that its contribution to the final dot product (cosine similarity) equals $w_m$ linearly:
+
+| Modality | Weight ($w_m$) | Scaling Factor ($\sqrt{w_m}$) |
+| --- | --- | --- |
+| `genres` | `0.35` | `0.5916` |
+| `director` | `0.25` | `0.5000` |
+| `actors` | `0.20` | `0.4472` |
+| `title` | `0.10` | `0.3162` |
+| `numeric` | `0.10` | `0.3162` |
+
+The weighted blocks are concatenated with `VectorAssembler` and re-normalized to unit L2 norm ($\Vert \hat{v} \Vert_2 = 1$).
+
+#### 5. Cosine Similarity from LSH Euclidean Distance
+
+For unit vectors $\hat{u}, \hat{v} \in \mathbb{R}^d$:
+
+$$
+\Vert \hat{u} - \hat{v} \Vert_2^2 = 2(1 - \cos\theta) \implies \cos\theta = 1 - \frac{d_{\text{euclidean}}^2}{2}
+$$
 
 ---
 
